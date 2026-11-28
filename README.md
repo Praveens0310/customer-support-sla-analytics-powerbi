@@ -6,8 +6,7 @@ support team fix? A Power BI project built on 8,200 support tickets
 data model. A live interactive demo of the same analysis is in `app.py`
 (Streamlit).
 
-> **Live demo:** _(deploy on Streamlit Community Cloud — see below — and paste
-> the URL here)_
+> **Live demo:** https://customer-support-sla-analytics-powerbi.streamlit.app/
 
 ## The problem
 
@@ -127,14 +126,14 @@ Breach analysis: `Breached Hours Over Target`, `Avg Excess Hours per Breached Ti
 The same analysis as an interactive dashboard — filter by date, priority and
 category, and explore the Urgent-breach deep-dive:
 
+**Live:** https://customer-support-sla-analytics-powerbi.streamlit.app/
+
+To run it locally:
+
 ```bash
 pip install -r requirements.txt
 streamlit run app.py
 ```
-
-To publish it, deploy on [Streamlit Community Cloud](https://share.streamlit.io)
-(free): create the app from this repo, set the main file to `app.py`, and paste
-the public URL at the top of this README.
 
 ## Honesty notes
 
