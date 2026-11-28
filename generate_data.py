@@ -59,7 +59,7 @@ ticket_no = 10001
 for period, count in zip(months, monthly_counts):
     days = pd.date_range(period.start_time, period.end_time, freq="D")
     # Fewer tickets land on weekends (support is quieter Sat/Sun).
-    day_w = np.array([0.55 if d.dayofweek >= 5 else 1.0 for d in days])
+    day_w = np.array([0.55 if d.weekday() >= 5 else 1.0 for d in days])
     day_w = day_w / day_w.sum()
     chosen_days = rng.choice(days, size=count, p=day_w)
     for day in chosen_days:
@@ -79,7 +79,7 @@ for period, count in zip(months, monthly_counts):
         # Tickets raised outside business hours or on weekends wait longer.
         if hour < 9 or hour >= 18:
             resolution *= 1.15
-        if created.dayofweek >= 5:
+        if created.weekday() >= 5:
             resolution *= 1.10
         resolution = round(max(resolution, 0.1), 2)
         resolved = created + pd.Timedelta(hours=resolution)

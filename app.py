@@ -27,12 +27,15 @@ def load_data():
     dim_agent = pd.read_csv(BASE / "data" / "dim_agent.csv")
     dim_priority = pd.read_csv(BASE / "data" / "dim_priority.csv")
     dim_category = pd.read_csv(BASE / "data" / "dim_category.csv")
+    # Fact already carries sla_target_hours per ticket; drop the duplicate
+    # from the dimension so the merge does not create _x/_y columns.
+    dim_priority = dim_priority.drop(columns=["sla_target_hours"])
     fact = fact.merge(dim_agent, on="agent_id").merge(dim_priority, on="priority_id").merge(dim_category, on="category_id")
     fact["month"] = fact["created_at"].dt.to_period("M").dt.to_timestamp()
     fact["breached"] = (fact["sla_status"] == "Breached").astype(int)
     fact["hour"] = fact["created_at"].dt.hour
     fact["after_hours"] = ((fact["hour"] < 9) | (fact["hour"] >= 18)).astype(int)
-    fact["weekend"] = (fact["created_at"].dt.dayofweek >= 5).astype(int)
+    fact["weekend"] = (fact["created_at"].dt.strftime("%u").astype(int) >= 6).astype(int)
     return fact
 
 

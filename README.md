@@ -64,7 +64,7 @@ hours on average.
 │   ├── dim_priority.csv    # 4 priorities with SLA targets
 │   └── dim_category.csv    # 6 ticket categories
 ├── dax/
-│   ├── measures.dax        # 26 DAX measures, commented, ready to paste
+│   ├── measures.dax        # 27 DAX measures, commented, ready to paste
 │   └── Measures.md         # What each measure does + dashboard mapping
 └── PUSH_INSTRUCTIONS.md    # How to put this repo on GitHub
 ```
@@ -107,7 +107,7 @@ Relationships are one-to-many, single direction, from each dimension to
    KPI cards, compliance-by-priority bar with a 95% target line, volume &
    compliance trend, agent leaderboard, and the Urgent breach deep-dive.
 
-## DAX measures (26)
+## DAX measures (27)
 
 Base: `Total Tickets`, `SLA Met Tickets`, `SLA Breached Tickets`,
 `SLA Compliance %`, `SLA Breach Rate`, `SLA Target` (95%), `Gap to SLA Target`.
