@@ -1,0 +1,222 @@
+/*
+================================================================================
+  CUSTOMER SUPPORT SLA ANALYTICS — DAX MEASURES LIBRARY
+================================================================================
+  Model:  star schema
+    Fact Tickets  (fact_tickets.csv)
+    Dim Date      (dim_date.csv)      -- mark as DATE TABLE in Power BI
+    Dim Agent     (dim_agent.csv)
+    Dim Priority  (dim_priority.csv)
+    Dim Category  (dim_category.csv)
+
+  Relationships (single direction, one-to-many):
+    Dim Date[date_key]     -> Fact Tickets[date_key]
+    Dim Agent[agent_id]    -> Fact Tickets[agent_id]
+    Dim Priority[priority_id] -> Fact Tickets[priority_id]
+    Dim Category[category_id] -> Fact Tickets[category_id]
+
+  How to use: in Power BI Desktop, right-click the 'Fact Tickets' table in
+  the Data pane > New measure, paste one measure at a time, then set the
+  number format (measures marked % use Percentage with 1 decimal; hours use
+  Decimal with 1 decimal). See dax/Measures.md for what each measure shows
+  and where to use it on the dashboard.
+
+  All measures use only standard DAX functions. No calculated columns are
+  needed — SLA Status, Resolution Hours and SLA Target Hours are columns in
+  the fact table.
+================================================================================
+*/
+
+/* ---------------------------------------------------------------------------
+   BASE MEASURES
+--------------------------------------------------------------------------- */
+
+Total Tickets =
+COUNTROWS ( 'Fact Tickets' )
+
+SLA Met Tickets =
+CALCULATE (
+    COUNTROWS ( 'Fact Tickets' ),
+    'Fact Tickets'[SLA Status] = "Met"
+)
+
+SLA Breached Tickets =
+[Total Tickets] - [SLA Met Tickets]
+
+/* Share of tickets resolved inside their SLA target. Format: Percentage. */
+SLA Compliance % =
+DIVIDE ( [SLA Met Tickets], [Total Tickets] )
+
+/* Share of tickets that breached their SLA target. Format: Percentage. */
+SLA Breach Rate =
+DIVIDE ( [SLA Breached Tickets], [Total Tickets] )
+
+/* The support team's SLA target: 95% of tickets inside SLA. Format: Percentage. */
+SLA Target = 0.95
+
+/* Percentage points above (+) or below (-) the 95% SLA target. */
+Gap to SLA Target =
+[SLA Compliance %] - [SLA Target]
+
+/* ---------------------------------------------------------------------------
+   RESOLUTION TIME & QUALITY
+--------------------------------------------------------------------------- */
+
+/* Mean time from ticket creation to resolution, in hours. Format: Decimal. */
+Avg Resolution Hours =
+AVERAGE ( 'Fact Tickets'[Resolution Hours] )
+
+/* Median resolution time — less skewed by a few very long tickets. */
+Median Resolution Hours =
+MEDIAN ( 'Fact Tickets'[Resolution Hours] )
+
+Avg First Response Hours =
+AVERAGE ( 'Fact Tickets'[First Response Hours] )
+
+Avg CSAT =
+AVERAGE ( 'Fact Tickets'[CSAT] )
+
+Escalation Rate =
+DIVIDE (
+    CALCULATE (
+        COUNTROWS ( 'Fact Tickets' ),
+        'Fact Tickets'[Escalated] = "Yes"
+    ),
+    [Total Tickets]
+)
+
+/* ---------------------------------------------------------------------------
+   PRIORITY — the core of the analysis: compliance collapses as the SLA
+   target tightens (Low 72h -> Urgent 4h).
+--------------------------------------------------------------------------- */
+
+Urgent Tickets =
+CALCULATE (
+    [Total Tickets],
+    'Dim Priority'[Priority] = "Urgent"
+)
+
+Urgent SLA Compliance % =
+CALCULATE (
+    [SLA Compliance %],
+    'Dim Priority'[Priority] = "Urgent"
+)
+
+Low SLA Compliance % =
+CALCULATE (
+    [SLA Compliance %],
+    'Dim Priority'[Priority] = "Low"
+)
+
+/* Of all Urgent tickets, the share that breached the 4-hour target. */
+Urgent SLA Breach Rate =
+DIVIDE (
+    CALCULATE (
+        [SLA Breached Tickets],
+        'Dim Priority'[Priority] = "Urgent"
+    ),
+    [Urgent Tickets]
+)
+
+/* ---------------------------------------------------------------------------
+   TIME INTELLIGENCE — requires Dim Date to be marked as a date table,
+   with a continuous daily grain and no gaps (dim_date.csv covers every
+   day from 2025-01-01 to 2026-11-30).
+--------------------------------------------------------------------------- */
+
+Tickets MTD =
+CALCULATE (
+    [Total Tickets],
+    DATESMTD ( 'Dim Date'[Date] )
+)
+
+Tickets YTD =
+CALCULATE (
+    [Total Tickets],
+    DATESYTD ( 'Dim Date'[Date] )
+)
+
+Tickets Same Period Last Year =
+CALCULATE (
+    [Total Tickets],
+    SAMEPERIODLASTYEAR ( 'Dim Date'[Date] )
+)
+
+/* Month-over-month change in ticket volume. Format: Percentage. */
+Tickets MoM Change % =
+VAR _PrevMonth =
+    CALCULATE (
+        [Total Tickets],
+        PREVIOUSMONTH ( 'Dim Date'[Date] )
+    )
+RETURN
+    DIVIDE ( [Total Tickets] - _PrevMonth, _PrevMonth )
+
+/* Year-over-year change in ticket volume. Format: Percentage. */
+Tickets YoY Change % =
+VAR _LastYear = [Tickets Same Period Last Year]
+RETURN
+    DIVIDE ( [Total Tickets] - _LastYear, _LastYear )
+
+/* Change in SLA compliance vs the same period last year, in percentage
+   points (not percent). A negative value means compliance got worse. */
+SLA Compliance YoY Change (pp) =
+[SLA Compliance %]
+    - CALCULATE (
+        [SLA Compliance %],
+        SAMEPERIODLASTYEAR ( 'Dim Date'[Date] )
+    )
+
+/* Cumulative ticket count from the start of the data to the latest date
+   in the current filter context — use on a line chart over Dim Date[Date]. */
+Running Total Tickets =
+CALCULATE (
+    [Total Tickets],
+    FILTER (
+        ALL ( 'Dim Date' ),
+        'Dim Date'[Date] <= MAX ( 'Dim Date'[Date] )
+    )
+)
+
+/* ---------------------------------------------------------------------------
+   AGENT RANKING — RANKX over all agents, so the rank stays correct even
+   when the visual is filtered to one team or one month.
+--------------------------------------------------------------------------- */
+
+/* 1 = the agent who handled the most tickets. */
+Agent Rank by Tickets =
+RANKX (
+    ALL ( 'Dim Agent'[Agent Name] ),
+    [Total Tickets],
+    ,
+    DESC,
+    Dense
+)
+
+/* 1 = the agent with the highest SLA compliance. */
+Agent Rank by SLA Compliance =
+RANKX (
+    ALL ( 'Dim Agent'[Agent Name] ),
+    [SLA Compliance %],
+    ,
+    DESC,
+    Dense
+)
+
+/* ---------------------------------------------------------------------------
+   BREACH ANALYSIS — how far past the target do breached tickets run?
+--------------------------------------------------------------------------- */
+
+/* Total hours breached tickets spent beyond their SLA target. */
+Breached Hours Over Target =
+SUMX (
+    FILTER (
+        'Fact Tickets',
+        'Fact Tickets'[SLA Status] = "Breached"
+    ),
+    'Fact Tickets'[Resolution Hours] - 'Fact Tickets'[SLA Target Hours]
+)
+
+/* Average overshoot per breached ticket, in hours. */
+Avg Excess Hours per Breached Ticket =
+DIVIDE ( [Breached Hours Over Target], [SLA Breached Tickets] )
