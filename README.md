@@ -182,3 +182,8 @@ streamlit run app.py
 - This project extends an earlier SQL project,
   [Customer-Support-Ticket-Analytics](https://github.com/Praveens0310/Customer-Support-Ticket-Analytics),
   which analysed the same ticket data with 9 SQL KPI queries.
+- Cleaning first: the raw ticket export is cleaned with Power Query (M) in
+  the companion project,
+  [Power Query Data Cleaning & Transformations](https://github.com/Praveens0310/power-query-data-cleaning-transformations)
+  — dedup, mixed date formats, merge, unpivot, M calendar table — before a
+  model like this one is built.
