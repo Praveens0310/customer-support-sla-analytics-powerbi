@@ -64,7 +64,9 @@ hours on average.
 │   └── dim_category.csv    # 6 ticket categories
 ├── dax/
 │   ├── measures.dax        # 27 DAX measures, commented, ready to paste
-│   └── Measures.md         # What each measure does + dashboard mapping
+│   ├── Measures.md         # What each measure does + dashboard mapping
+│   ├── calculated_columns.dax  # 7 DAX calculated columns, commented, ready to paste
+│   └── CALCULATED_COLUMNS.md   # What each column does + verified distributions
 └── PUSH_INSTRUCTIONS.md    # How to put this repo on GitHub
 ```
 
@@ -99,12 +101,21 @@ Relationships are one-to-many, single direction, from each dimension to
 3. **Mark Dim Date as a date table:** select `Dim Date` → Table tools →
    Mark as date table → `Date` column. (The time-intelligence measures need
    this.)
-4. **Add the measures:** right-click `Fact Tickets` → New measure, and paste
+4. **Add the calculated columns:** right-click `Fact Tickets` → New column,
+   and paste the seven columns from `dax/calculated_columns.dax` one at a
+   time — `SLA Utilisation %`, `Breach Severity`, `Resolution Time Bucket`,
+   `Priority Weight`, `CSAT Band`, `Channel Group`, `First Response Speed`.
+   Set `SLA Utilisation %` to Percentage (0 decimals) and `Priority Weight`
+   to Whole Number. Check the counts in `dax/CALCULATED_COLUMNS.md` against
+   your model — if they differ, the import or a column is wrong.
+5. **Add the measures:** right-click `Fact Tickets` → New measure, and paste
    the measures from `dax/measures.dax` one at a time. Set the number formats
    noted in `dax/Measures.md` (percentages to 1 decimal, hours to 1 decimal).
-5. **Build the dashboard** using the visual mapping in `dax/Measures.md` —
+6. **Build the dashboard** using the visual mapping in `dax/Measures.md` —
    KPI cards, compliance-by-priority bar with a 95% target line, volume &
    compliance trend, agent leaderboard, and the Urgent breach deep-dive.
+   Use the calculated columns as slicers and legends — e.g. breaches split
+   by `Breach Severity`, or a `Resolution Time Bucket` histogram.
 
 ## DAX measures (27)
 
@@ -120,6 +131,27 @@ Time intelligence: `Tickets MTD`, `Tickets YTD`, `Tickets Same Period Last Year`
 Agent ranking: `Agent Rank by Tickets`, `Agent Rank by SLA Compliance`
 (`RANKX`).
 Breach analysis: `Breached Hours Over Target`, `Avg Excess Hours per Breached Ticket`.
+
+## DAX calculated columns (7)
+
+Row-level columns computed once per ticket at refresh time, so they work as
+slicers, chart axes and legends — see
+[`dax/CALCULATED_COLUMNS.md`](dax/CALCULATED_COLUMNS.md) for what each does
+and the verified distributions on the 8,200-row dataset:
+
+`SLA Utilisation %` (Resolution Hours ÷ SLA Target Hours),
+`Breach Severity` (Within SLA / Slight / Moderate / Severe),
+`Resolution Time Bucket` (< 1h … > 72h),
+`Priority Weight` (Low 1 → Urgent 4, via `RELATED()` on Dim Priority),
+`CSAT Band` (Detractor / Passive / Promoter),
+`Channel Group` (Digital / Voice),
+`First Response Speed` (Under 30 min … Over 2h).
+
+> **Validate in Power BI Desktop before relying on them.** The measures and
+> calculated columns were written and reviewed line by line, and the column
+> logic was verified against the real dataset — but none of the DAX has been
+> run inside Power BI Desktop. Paste each one there and check it evaluates
+> without errors first.
 
 ## Live demo (Streamlit)
 

@@ -21,9 +21,13 @@
   Decimal with 1 decimal). See dax/Measures.md for what each measure shows
   and where to use it on the dashboard.
 
-  All measures use only standard DAX functions. No calculated columns are
-  needed — SLA Status, Resolution Hours and SLA Target Hours are columns in
-  the fact table.
+  All measures use only standard DAX functions. SLA Status, Resolution
+  Hours and SLA Target Hours are columns in the fact table; the seven
+  row-level calculated columns (SLA Utilisation %, Breach Severity,
+  Resolution Time Bucket, Priority Weight, CSAT Band, Channel Group,
+  First Response Speed) live in dax/calculated_columns.dax — use a
+  calculated column when you need the value as a slicer, axis or legend,
+  and a measure when the value must re-compute under the visual's filters.
 ================================================================================
 */
 

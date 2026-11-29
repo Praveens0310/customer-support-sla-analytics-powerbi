@@ -1,0 +1,151 @@
+/*
+================================================================================
+  CUSTOMER SUPPORT SLA ANALYTICS — DAX CALCULATED COLUMNS
+================================================================================
+  Model:  star schema (same as dax/measures.dax)
+    Fact Tickets  (fact_tickets.csv)
+    Dim Date, Dim Agent, Dim Priority, Dim Category
+
+  How to use: in Power BI Desktop, right-click the 'Fact Tickets' table in
+  the Data pane > New column, then paste one column at a time. The name
+  before the "=" is the column name — type it as the column name (or paste
+  the whole "Name = expression" line into the formula bar, Power BI accepts
+  it). Set the number formats noted below.
+
+  Why calculated columns (and not measures)? A measure is computed at query
+  time inside a visual's filter context. These seven columns are computed
+  once per ticket row, at refresh time, so they can be used as slicers,
+  axes, legends and grouping fields — e.g. a bar chart of breaches by
+  Breach Severity, or a slicer on Resolution Time Bucket. A measure cannot
+  do that.
+
+  All columns use only standard DAX functions. RELATED() in Priority Weight
+  needs the Dim Priority -> Fact Tickets relationship (see README).
+
+  VALIDATION NOTE: these columns were written and reviewed line by line,
+  and their logic was verified against the real 8,200-row dataset (the
+  distributions in dax/CALCULATED_COLUMNS.md were computed from the CSV),
+  but they have NOT been run inside Power BI Desktop — paste them there and
+  check each one evaluates without errors before relying on them.
+================================================================================
+*/
+
+/* ---------------------------------------------------------------------------
+   1. SLA UTILISATION % — how much of the ticket's SLA time budget it used.
+   Format: Percentage, 0 decimals.
+   Business use: a histogram of utilisation shows how close the team runs
+   to the edge — tickets at 90–100% are "near misses" that a small delay
+   would have turned into breaches. Verified: 1,236 tickets (15.1%) are
+   over 100% — exactly the breach count.
+--------------------------------------------------------------------------- */
+
+SLA Utilisation % =
+DIVIDE (
+    'Fact Tickets'[Resolution Hours],
+    'Fact Tickets'[SLA Target Hours]
+)
+
+/* ---------------------------------------------------------------------------
+   2. BREACH SEVERITY — how badly a breached ticket overshot its target.
+   Business use: not all breaches are equal. "Slight" breaches (510 tickets)
+   are a triage-speed problem; "Severe" breaches (168 tickets, over double
+   the target) are a stuck-ticket problem and need a different fix.
+   Use as the legend on a breach breakdown chart.
+--------------------------------------------------------------------------- */
+
+Breach Severity =
+VAR _Utilisation =
+    DIVIDE (
+        'Fact Tickets'[Resolution Hours],
+        'Fact Tickets'[SLA Target Hours]
+    )
+RETURN
+    SWITCH (
+        TRUE (),
+        'Fact Tickets'[SLA Status] = "Met", "Within SLA",
+        _Utilisation <= 1.25, "Slight (up to 25% over)",
+        _Utilisation <= 2, "Moderate (25–100% over)",
+        "Severe (over 100% over)"
+    )
+
+/* ---------------------------------------------------------------------------
+   3. RESOLUTION TIME BUCKET — resolution time as a category, not a number.
+   Business use: a histogram axis. Most tickets (3,540) resolve in 8–24h;
+   only 24 resolve in under an hour and 68 take over 72h. Use as a slicer
+   to isolate the long tail.
+--------------------------------------------------------------------------- */
+
+Resolution Time Bucket =
+SWITCH (
+    TRUE (),
+    'Fact Tickets'[Resolution Hours] < 1, "< 1h",
+    'Fact Tickets'[Resolution Hours] < 4, "1–4h",
+    'Fact Tickets'[Resolution Hours] < 8, "4–8h",
+    'Fact Tickets'[Resolution Hours] < 24, "8–24h",
+    'Fact Tickets'[Resolution Hours] < 72, "24–72h",
+    "> 72h"
+)
+
+/* ---------------------------------------------------------------------------
+   4. PRIORITY WEIGHT — the priority as a number (Low 1 → Urgent 4).
+   Format: Whole number.
+   Business use: a numeric priority lets you weight tickets — e.g. a
+   "breach impact score" of Priority Weight on breached tickets, or sorting
+   a table by urgency numerically instead of alphabetically (Urgent would
+   otherwise sort after Medium). RELATED() reads the priority name from
+   Dim Priority through the relationship.
+--------------------------------------------------------------------------- */
+
+Priority Weight =
+SWITCH (
+    RELATED ( 'Dim Priority'[Priority] ),
+    "Low", 1,
+    "Medium", 2,
+    "High", 3,
+    "Urgent", 4
+)
+
+/* ---------------------------------------------------------------------------
+   5. CSAT BAND — the 1–5 satisfaction score as an NPS-style band.
+   Business use: compare bands instead of averages — an average CSAT of 4.2
+   can hide 594 detractors. Verified: Promoter 6,451 / Passive 1,155 /
+   Detractor 594. Cross it with Breach Severity: do breached tickets
+   produce the detractors?
+   NOTE: CSAT must be a Whole Number column. If it imports as text, change
+   its data type to Whole Number first.
+--------------------------------------------------------------------------- */
+
+CSAT Band =
+SWITCH (
+    TRUE (),
+    'Fact Tickets'[CSAT] <= 2, "Detractor",
+    'Fact Tickets'[CSAT] = 3, "Passive",
+    "Promoter"
+)
+
+/* ---------------------------------------------------------------------------
+   6. CHANNEL GROUP — Email + Chat as "Digital", Phone as "Voice".
+   Business use: the channel question is really digital vs voice. Verified:
+   Digital 6,569 tickets (80.1%), Voice 1,631 (19.9%). Use as a slicer to
+   compare SLA compliance across the two service styles.
+--------------------------------------------------------------------------- */
+
+Channel Group =
+IF ( 'Fact Tickets'[Channel] = "Phone", "Voice", "Digital" )
+
+/* ---------------------------------------------------------------------------
+   7. FIRST RESPONSE SPEED — first-response time as a service band.
+   Business use: first response is the customer's first impression. Only
+   1,443 tickets get a response in under 30 minutes, while 3,327 wait over
+   2 hours. Use as an axis on a response-time chart, or a slicer to check
+   whether slow first response predicts breaches.
+--------------------------------------------------------------------------- */
+
+First Response Speed =
+SWITCH (
+    TRUE (),
+    'Fact Tickets'[First Response Hours] < 0.5, "Under 30 min",
+    'Fact Tickets'[First Response Hours] < 1, "30–60 min",
+    'Fact Tickets'[First Response Hours] < 2, "1–2h",
+    "Over 2h"
+)
